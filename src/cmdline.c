@@ -23,6 +23,7 @@
 #include "menu/menu.h"		/* inputsetup_menu */
 #include "input/joystick.h"	/* js_open */
 #include "netw/sock.h"
+#include "constants.h"
 
 struct cmdopt {
 	const char *pattern;
@@ -194,7 +195,7 @@ static void print_opt(char *buf, int tabw, const char *a)
 
 static void printopts(int tabw, const char *a, const char *s)
 {
-	char buf[80];
+	char buf[CONFIG_LINE_BUFFER_SIZE];
 	const char *p;
 	while (*s) {
 		p = strchr(s, '\n');
@@ -351,7 +352,7 @@ static int cmd_nomenu(const char *name, char *arg)
 
 static void print_hiscorelist()
 {
-	char buf[320];
+	char buf[MAX_PATH_BUFFER];
 	if (!readhiscores(NULL))
 		puts("No saved scores");
 	else {
@@ -432,7 +433,7 @@ static void press_any_key()
 static int cmd_listen(const char *name, char *arg)
 {
 	char *msg;
-	unsigned port = 34034;
+	unsigned port = DEFAULT_NETWORK_PORT;
 	int n;
 #ifndef INET
 	if (arg) {
@@ -471,14 +472,14 @@ press:	press_any_key();
 static char *getopt_host()
 {
 #ifdef INET
-	static char host[84];
+	static char host[HOSTNAME_BUFFER_SIZE];
 	const char *s = getopt_str("", "host");
 	char *p;
 	if (s) {
 		strcpy(host, s);
 		p = strchr(host, ':');
 		if (!p)
-			strcat(host, ":34034");
+			sprintf(host+strlen(host), ":%d", DEFAULT_NETWORK_PORT);
 		return host;
 	}
 #endif
@@ -522,7 +523,7 @@ static int is_tty_maybe(const char *tty)
 #ifndef INET
 	return 1;
 #else
-	char fname[16] = "/dev/";
+	char fname[FILENAME_BUFFER_SIZE] = "/dev/";
 	struct stat st;
 	if (tty[0] == '/')
 		return 1;
@@ -560,7 +561,7 @@ static int cmd_connect(const char *name, char *arg)
 	}
 	if (!connect_to(arg, p)) {
 		printf("You need to specify a valid port number (%s:PORT).\n"
-			"34034 is a good choice.\n", arg);
+			"%d is a good choice.\n", arg, DEFAULT_NETWORK_PORT);
 		print_stdout_exit(1);
 	}
 #else

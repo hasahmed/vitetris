@@ -1,5 +1,6 @@
 #include <stdio.h>
 #include <string.h>
+#include "constants.h"
 #include "hiscore.h"
 #include "cfgfile.h"
 #include "lang.h"
@@ -7,11 +8,11 @@
 #include "config.h"
 #include "options.h"
 
-struct hiscore hiscores[10] = {{"", 0}};
+struct hiscore hiscores[MAX_HISCORES] = {{"", 0}};
 
 unsigned lastscore = 0;
 
-static const char last_chars[8] = "ZÅÄÖ!?Ü";
+static const char last_chars[8] = "Zï¿½ï¿½ï¿½!?ï¿½";
 
 void writehiscores(FILE *fp);
 
@@ -21,10 +22,10 @@ static void addhiscore(struct hiscore *hs)
 	if (hs->score > hiscores[0].score)
 		i = 0;
 	else {
-		i = 10;
+		i = MAX_HISCORES;
 		while (hs->score > hiscores[i-1].score)
 			i--;
-		if (i == 10 || hs->score == hiscores[i-1].score &&
+		if (i == MAX_HISCORES || hs->score == hiscores[i-1].score &&
 			       hs->lines == hiscores[i-1].lines &&
 			       !strcmp(hs->name, hiscores[i-1].name))
 			return;
@@ -33,7 +34,7 @@ static void addhiscore(struct hiscore *hs)
 	hiscores[i] = *hs;
 }
 
-/* valid characters [A-Z0-9 .!?-ÅÄÖÜ] */
+/* valid characters [A-Z0-9 .!?-ï¿½ï¿½ï¿½ï¿½] */
 static int encodehiscore_name(const char *name, FILE *fp, int backcomp)
 {
 	int doshack = 0;
@@ -46,14 +47,14 @@ static int encodehiscore_name(const char *name, FILE *fp, int backcomp)
 		if (c == ' ')
 			c = 3;
 		else if (p = strchr(last_chars, c))
-			c = 44 + p - last_chars;
+			c = ENCODE_BASE_OFFSET2 + p - last_chars;
 		else if (c <= '9')
-			c -= 44 - (c >= '6');
+			c -= ENCODE_BASE_OFFSET2 - (c >= '6');
 		else
-			c -= 50;
+			c -= ENCODE_BASE_OFFSET3;
 		s[i] = c;
 	}
-	s[i] = 60;
+	s[i] = ENCODE_TERMINATOR;
 	if (i < 7)
 		s[i+1] = '\0';
 	i = 0;
@@ -62,7 +63,7 @@ static int encodehiscore_name(const char *name, FILE *fp, int backcomp)
 		case 0:
 			c = s[i] | (s[i+1] & 3)<<6;
 			if (c =='\r' && !backcomp) {
-				c = 255;
+				c = ENCODE_INVALID_CHAR2;
 				doshack = 1;
 			}
 			break;
@@ -74,10 +75,10 @@ static int encodehiscore_name(const char *name, FILE *fp, int backcomp)
 			i++;
 		}
 		if (!c || c == '\n')
-			c = 255;
+			c = ENCODE_INVALID_CHAR2;
 		/* Ctrl-Z means end-of-file in MS text mode */
 		else if (c == 0x1A && !backcomp) {
-			c = 254;
+			c = ENCODE_INVALID_CHAR;
 			doshack = 1;
 		}
 		putc(c, fp);
@@ -98,25 +99,25 @@ static int decodehiscore_name(unsigned char *line, char *dest)
 	while (i < 8) {
 		if (j >= len)
 			return 0;
-		if (line[j] == 254)
+		if (line[j] == ENCODE_INVALID_CHAR)
 			line[j] = 0x1A;  /* Ctrl-Z */
 		switch (i % 4) {
 		case 0:
-			if (line[j] == 255)
+			if (line[j] == ENCODE_INVALID_CHAR2)
 				line[j] = '\r';
-			c = line[j] & 63;
+			c = line[j] & KEYPRESS_MASK;
 			break;
 		case 1:
 			c = line[j] >> 6;
 			j++;
-			if (line[j] == 255)
+			if (line[j] == ENCODE_INVALID_CHAR2)
 				line[j] = 0;
-			c |= (line[j] & 15) << 2;
+			c |= (line[j] & ENCODE_RANGE1_END) << 2;
 			break;
 		case 2:
 			c = line[j] >> 4;
 			j++;
-			if (line[j] == 255)
+			if (line[j] == ENCODE_INVALID_CHAR2)
 				line[j] = '\n';
 			c |= (line[j] & 3) << 4;
 			break;
@@ -124,18 +125,18 @@ static int decodehiscore_name(unsigned char *line, char *dest)
 			c = line[j] >> 2;
 			j++;
 		}
-		if (c == 60)
+		if (c == ENCODE_TERMINATOR)
 			break;
 		if (c == 0)
 			return 0;
 		if (c == 3)
 			c = ' ';
-		else if (c < 15)
-			c += 44 - (c > 10);
-		else if (c < 40)
-			c += 50;
-		else if (c >= 44 && c <= 50)
-			c = last_chars[c-44];
+		else if (c < ENCODE_RANGE1_END)
+			c += ENCODE_BASE_OFFSET2 - (c > INPUT_CHR_MAX);
+		else if (c < ENCODE_RANGE2_END)
+			c += ENCODE_BASE_OFFSET3;
+		else if (c >= ENCODE_RANGE3_START && c <= ENCODE_RANGE3_END)
+			c = last_chars[c-ENCODE_RANGE3_START];
 		else
 			return 0;
 		dest[i] = c;
@@ -156,19 +157,19 @@ static int encodehiscore(struct hiscore *hs, FILE *fp, int backcomp)
 	int c;
 	d = hs->score;
 	do {
-		c = (d & 127)+20;
+		c = (d & ENCODE_BASE_OFFSET6)+ENCODE_BASE_OFFSET;
 		if (c == 0x1A && !backcomp) {
-			c = 19;
+			c = ENCODE_BASE_OFFSET-1;
 			doshack = 1;
 		}
 		putc(c, fp);
 	} while (d >>= 7);
 	putc((hs->score & 7)+2, fp);
-	d = hs->startlevel+97+(hs->score & 7);
+	d = hs->startlevel+ENCODE_BASE_OFFSET5+(hs->score & 7);
 	putc(d, fp);
 	putc(hs->level+d, fp);
 	d = hs->lines;
-	do putc((d & 63)+64, fp);
+	do putc((d & KEYPRESS_MASK)+ENCODE_BASE_OFFSET4, fp);
 	while (d >>= 6);
 	return doshack;
 }
@@ -185,9 +186,9 @@ static int decodehiscore(unsigned char *line, struct hiscore *hs)
 	if (!i || iseol(line[i]))
 		return 0;
 	line += i;
-	if (line[0] == 19)
+	if (line[0] == ENCODE_BASE_OFFSET-1)
 		line[0] = 0x1A;
-	c = (line[0]-20 & 7)+2;
+	c = (line[0]-ENCODE_BASE_OFFSET & 7)+2;
 	for (i = 1; line[i] != c; i++)
 		if (iseol(line[i]))
 			return 0;
@@ -196,16 +197,16 @@ static int decodehiscore(unsigned char *line, struct hiscore *hs)
 	while (i) {
 		i--;
 		hs->score <<= 7;
-		if (line[i] < 19)
+		if (line[i] < ENCODE_BASE_OFFSET-1)
 			return 0;
-		hs->score |= line[i]-20;
+		hs->score |= line[i]-ENCODE_BASE_OFFSET;
 	}
 	i = c+1;
 	if (iseol(line[i]) || iseol(line[i+1]))
 		return 0;
 	hs->level = line[i+1]-line[i];
-	c = line[i]-97-(hs->score & 7);
-	if (c < 0 || c > 10 || hs->level < c)
+	c = line[i]-ENCODE_BASE_OFFSET5-(hs->score & 7);
+	if (c < 0 || c > INPUT_CHR_MAX || hs->level < c)
 		return 0;
 	hs->startlevel = c;
 	line += i+2;
@@ -218,9 +219,9 @@ static int decodehiscore(unsigned char *line, struct hiscore *hs)
 	while (i) {
 		i--;
 		hs->lines <<= 6;
-		if (line[i] < 64)
+		if (line[i] < ENCODE_BASE_OFFSET4)
 			return 0;
-		hs->lines |= line[i]-64;
+		hs->lines |= line[i]-ENCODE_BASE_OFFSET4;
 	}
 	return 1;
 }
@@ -228,7 +229,7 @@ static int decodehiscore(unsigned char *line, struct hiscore *hs)
 static int readhiscores_fp(FILE *fp, char *line, int try)
 {
 	struct hiscore hs;
-	while (fgets(line, 16, fp)) {
+	while (fgets(line, HISCORE_LINE_BUFFER_SIZE, fp)) {
 		if (decodehiscore(line, &hs))
 			addhiscore(&hs);
 		else if (try)
@@ -241,7 +242,7 @@ static int readhiscores_fp(FILE *fp, char *line, int try)
 
 static void readhiscores_config(FILE *fp, char *line)
 {
-	while (fgets(line, 16, fp))
+	while (fgets(line, HISCORE_LINE_BUFFER_SIZE, fp))
 		if (line[0] == '[' && !strncmp(line+1, "hiscore", 7))
 			break;
 	if (!feof(fp))
@@ -275,7 +276,7 @@ static int savehiscores_global()
 int readhiscores(const char *filename)
 {
 	FILE *fp;
-	char line[16];
+	char line[HISCORE_LINE_BUFFER_SIZE];
 	if (filename)
 		mergehiscores(filename, line);
 	if (fp = fopen(cfgfilename, "r"))
@@ -291,15 +292,15 @@ int readhiscores(const char *filename)
 
 void writehiscores(FILE *fp)
 {
-	char doshack[10] = {0};
+	char doshack[INPUT_CHR_MAX] = {0};
 	int i = 0;
-	while (i < 10 && hiscores[i].score) {
+	while (i < MAX_HISCORES && hiscores[i].score) {
 		doshack[i] = encodehiscore(&hiscores[i], fp, 0);
 		putc('\n', fp);
 		i++;
 	}
 #ifdef UNIX
-	for (i=0; i < 10; i++)
+	for (i=0; i < MAX_HISCORES; i++)
 		if (doshack[i]) {
 			encodehiscore(&hiscores[i], fp, 1);
 			putc('\n', fp);
@@ -339,7 +340,7 @@ int savehiscore(const char *name)
 
 const char *gethiscorename(int i, char *buf)
 {
-	const char lat1[5] = "ÅÄÖÜ";
+	const char lat1[5] = "ï¿½ï¿½ï¿½ï¿½";
 	const char ascii[5] = "AAOU";
 	const char *nm = hiscores[i].name;
 	const char *p;
@@ -364,7 +365,7 @@ int gethiscorelist(char *s)
 	struct hiscore *hs;
 	int i = 0;
 	int n;
-	while (i < 10 && hiscores[i].score) {
+	while (i < MAX_HISCORES && hiscores[i].score) {
 		hs = hiscores+i;
 		n = sprintf(s, "%2d. %s", i+1, gethiscorename(i, name));
 		memset(s+n, ' ', 12-n);

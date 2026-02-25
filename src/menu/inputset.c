@@ -1,6 +1,7 @@
 #include <string.h>
 #include "menu.h"
 #include "internal.h"
+#include "../constants.h"
 #include "../input/input.h"
 #include "../textgfx/textgfx.h"
 #include "../draw/draw.h"
@@ -12,7 +13,7 @@ int player_ = 0;
 
 static int inp_keypr(int i)
 {
-	const char keypr[11] = {MVUP, MVDOWN, MVLEFT, MVRIGHT, A_BTN, B_BTN,
+	const char keypr[NUM_INPUT_KEYS] = {MVUP, MVDOWN, MVLEFT, MVRIGHT, A_BTN, B_BTN,
 				MVUP, A_BTN, B_BTN, HARDDROP, MVDOWN};
 	int k = keypr[i];
 	if (player_)
@@ -28,12 +29,12 @@ void inp_printkeys(int dev, int x, int y)
 	int i;
 	x += 6;
 	setcurs(x, y);
-	for (i = 0; i < 11; i++) {
+	for (i = 0; i < NUM_INPUT_KEYS; i++) {
 		k = getkeyfor_str(dev, inp_keypr(i));
 		printstr(k);
 		putnchars(' ', 6-strlen(k));
 		if (i == 5) {
-			x += 17;
+			x += MENU_INPUT_COL_SPACING;
 			setcurs(x, y);
 		} else
 			newln(x);
@@ -43,7 +44,7 @@ void inp_printkeys(int dev, int x, int y)
 static int inp_setcurs(int x, int y, int i)
 {
 	if (i >= 6) {
-		x += 12;
+		x += MENU_INPUT_SECOND_COL_OFFSET;
 		i -= 6;
 	}
 	setcurs(x, y+i);
@@ -52,7 +53,7 @@ static int inp_setcurs(int x, int y, int i)
 
 void inputsetup_menu(int pl, int x, int y)
 {
-	const char *menu[11] = {
+	const char *menu[NUM_INPUT_KEYS] = {
 		" Up", "Dwn", "Lft", "Rgt", "  A", "  B",
 		" Rotate ", " Rot cw ", NULL, "Harddrop", "Softdrop"
 	};
@@ -72,7 +73,7 @@ void inputsetup_menu(int pl, int x, int y)
 	spellword(rot_acw+5);
 	menu[8] = rot_acw;
 	drawmenu(menu, 6, i, x, y, NULL);
-	drawmenu(menu+6, 5, -1, x+12, y, NULL);
+	drawmenu(menu+6, 5, -1, x+MENU_INPUT_SECOND_COL_OFFSET, y, NULL);
 #ifdef TWOPLAYER
 	player_ = pl;
 #endif
@@ -90,7 +91,7 @@ void inputsetup_menu(int pl, int x, int y)
 		refreshwin(-1);
 		k = setkeymapping(dev, inp_keypr(i));
 #ifdef JOYSTICK
-		if (devlist && (k==MVUP && !i || k=='\t' && i==10)) {
+		if (devlist && (k==MVUP && !i || k=='\t' && i==NUM_INPUT_KEYS-1)) {
 			printmenuitem(menu[i], 0);
 			i = -1;
 			continue;
@@ -98,13 +99,13 @@ void inputsetup_menu(int pl, int x, int y)
 #endif
 		if (k==MVUP && !i)
 			k = MVDOWN;
-		else if (k==MVDOWN && i==10) {
-			printmenuitem(menu[10], 0);
+		else if (k==MVDOWN && i==NUM_INPUT_KEYS-1) {
+			printmenuitem(menu[NUM_INPUT_KEYS-1], 0);
 			inp_setcurs(x, y, i=0);
 			printmenuitem(menu[0], 1);
 			continue;
 		}
-		switch (handle_menuitem_2cols(menu, 11, &i, 6,
+		switch (handle_menuitem_2cols(menu, NUM_INPUT_KEYS, &i, 6,
 					      xx, y+i%6, NULL, k)) {
 		case 0:
 		case 2:

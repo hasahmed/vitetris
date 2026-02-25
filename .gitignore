@@ -1,3 +1,4 @@
 *.[oa]
 .vscode/
 tetris
+src/src-conf.mk

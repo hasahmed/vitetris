@@ -5,6 +5,7 @@
 #define MVDOWN 4	/* softdrop */
 #define A_BTN 5		/* rotate clockwise */
 #define B_BTN 6		/* rotate anticlockwise */
+#define HOLD 7
 #define HARDDROP ' '
 #define STARTBTN '\n'
 #define ESC '\033'

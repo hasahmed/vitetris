@@ -7,6 +7,7 @@
 #include "../textgfx/textgfx.h"
 #include "../hiscore.h"
 #include "../netw/sock.h" /* opponent_name */
+#include "../constants.h"
 
 char tetrom_colors[7] = {
 	1,  /* I red */
@@ -21,8 +22,8 @@ char tetrom_colors[7] = {
 void drawbl(int bl, int clr, int x, int y)
 {
 	int c, i;
-	setblockcolor(clr%10);
-	i = clr<10 || textgfx_flags & (TT_BLOCKS | TT_BLOCKS_BG |
+	setblockcolor(clr%NUM_COLORS);
+	i = clr<NUM_COLORS || textgfx_flags & (TT_BLOCKS | TT_BLOCKS_BG |
 				       BLACK_BRACKETS);
 	c = block_chars[i];
 	while (bl) {
@@ -46,10 +47,10 @@ void next_xy(int pl, int *x, int *y)
 	if (_HEIGHT_24L)
 		*x = board_x(pl, 3);
 	else if (TWOPLAYER_MODE)
-		*x = (pl==1) ? -9 : board_x(2, 11);
+		*x = (pl==1) ? -BOARD_LEFT_MARGIN : board_x(2, BOARD_X_OFFSET);
 	else {
-		*x = 1;
-		*y = 15;
+		*x = NEXT_X_OFFSET_1P;
+		*y = NEXT_Y_1P;
 		return;
 	}
 	*y = 1;
@@ -93,7 +94,7 @@ void drawboard(int pl)
 		setcolorpair(BOARD_FRAME_COLOR);
 		setcurs(x, 3);
 		printstr("_____");
-		movefwd(10);
+		movefwd(BOARD_WIDTH);
 		printstr("_____");
 		i = 4;
 	} else
@@ -101,16 +102,16 @@ void drawboard(int pl)
 	x--;
 	setwcurs(0, x, i);
 	setcolorpair(BOARD_FRAME_COLOR);
-	for (i = 0; i < 20; i++) {
+	for (i = 0; i < BOARD_DRAW_HEIGHT; i++) {
 		putch(VLINE);
-		movefwd(20);
+		movefwd(BOARD_DRAW_WIDTH);
 		putch(VLINE);
-		if (i < 19)
+		if (i < BOARD_VISIBLE_HEIGHT)
 			newln(x);
 	}
-	if (term_height > 20 && term_height != 24) {
+	if (term_height > BOARD_DRAW_HEIGHT && term_height != BOARD_HEIGHT_24LINE) {
 		newln(x);
-		printstr_acs("m*Nj", 20);
+		printstr_acs("m*Nj", BOARD_DRAW_WIDTH);
 	} else {
 		setcurs(0, term_height-2);
 		newln(0);
@@ -139,11 +140,11 @@ static void printstat_1p()
 	setattr_normal();
 	if (!_WHITE_BG)
 		setattr_bold();
-	setcurs(1, 2);
+	setcurs(1, STATS_SCORE_Y);
 	printlong(" %06ld ", player1.score % 1000000);
-	setcurs(3, 6);
+	setcurs(3, STATS_LEVEL_Y);
 	printint(" %02d ", player1.level);
-	setcurs(3, 10);
+	setcurs(3, STATS_LINES_Y);
 	printint(" %03d ", player1.lines);
 }
 
@@ -179,7 +180,7 @@ static void drawpanel_1p()
 	for (i = 0; i <= 8; i += 4)
 		drawstr("\\xhNx\\3tqNu", 8, 0, i);
 	if (h24) {
-		setcurs(0, 12);
+		setcurs(0, MENU_PANEL_Y);
 		putch(LOWLEFT);
 		drawpanel_labels("Score", 1);
 	} else {
@@ -192,17 +193,17 @@ static void drawpanel_1p()
 	printstat_1p();
 	drawpanel_bordercolor(clr);
 	if (h24)
-		drawstr("\\x\\6x", 6, 9, 12);
+		drawstr("\\x\\6x", 6, BOARD_LEFT_MARGIN, MENU_PANEL_Y);
 	else {
 		drawstr("\\x Nx\\3mqNu", 8, 0, 13);
-		drawstr("\\x\\x", 0, 9, 17);
+		drawstr("\\x\\x", 0, BOARD_LEFT_MARGIN, DRAW_PANEL_X_2P);
 	}
 	i = 0;
 	if (h24)
 		i = 4;
 	setwcurs(0, 0, i);
 	drawpanel_bordercolor(clr);
-	draw_vline(board_x(1, 10)+1, i, 20);
+	draw_vline(board_x(1, BOARD_WIDTH)+1, i, BOARD_DRAW_HEIGHT);
 }
 
 static void hiscoreline()
@@ -286,7 +287,7 @@ void drawgamescreen_1p()
 	if (game_paused)
 		clearboard_paused();
 	else
-		redrawboard(&player1, 19);
+		redrawboard(&player1, BOARD_VISIBLE_HEIGHT);
 	drawpanel_1p();
 	print_top_scores();
 	print_tetr_stats();
@@ -337,7 +338,7 @@ void drawnext(const struct player *p, const struct tetr *next)
 		while (!(bl & 15))
 			bl >>= 4;
 		setcurs(x, 0);
-		drawbl(bl, next->color+10, x, 0);
+		drawbl(bl, next->color+TETROMINO_OVERLAY_OFFSET, x, 0);
 	}
 	upd_screen(win);
 }
@@ -362,7 +363,7 @@ void drawblocks(const struct player *p, int bl, int x, int y,
 	if (mode != CLEAR_BLOCKS) {
 		i = p->piece.color;
 		if (mode == DRAW_PIECE)
-			i += 10;
+			i += TETROMINO_OVERLAY_OFFSET;
 		drawbl(bl, i, x, y);
 	} else {
 		setblockcolor(0);
@@ -422,9 +423,9 @@ void clearboard_paused()
 	getwin_xy(1, &x, &y);
 	setwcurs(0, x, y);
 	setblockcolor(0);
-	for (i = 0; i < 20; i++) {
+	for (i = 0; i < BOARD_DRAW_HEIGHT; i++) {
 		setcurs(x, y+i);
-		for (j = 0; j < 10; j++)
+		for (j = 0; j < BOARD_WIDTH; j++)
 			drawboard_bg(&player1, j);
 	}
 	print_game_message(1, "-- PAUSE --", 1);

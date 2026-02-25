@@ -12,6 +12,7 @@
 #define SOCKET_EMPTY_DEFS 1
 #endif
 #include "../netw/sock.h"
+#include "../constants.h"
 
 struct tetris2p tetris2p[2];
 struct player *winner = NULL;
@@ -61,7 +62,7 @@ draw_lineclear_step(struct player *plr, struct tetris2p *tet, int first)
 		while (n) {
 			n--;
 			clearblocks(plr, 1, x-1, lines[n]-1);
-			clearblocks(plr, 1, 10-x, lines[n]-1);
+			clearblocks(plr, 1, BOARD_WIDTH-x, lines[n]-1);
 		}
 		upd_screen(1+(tet>tetris2p));
 		tet->delay = CLEAR_DELAY/5;
@@ -81,8 +82,8 @@ static void sendgarbage(struct tetris2p *tet)
 	if (n > 0) {
 		i = tet==tetris2p;
 		tetris2p[i].garbage[0] += n;
-		if (tetris2p[i].garbage[0] > 12)
-			tetris2p[i].garbage[0] = 12;
+		if (tetris2p[i].garbage[0] > MAX_GARBAGE_LINES)
+			tetris2p[i].garbage[0] = MAX_GARBAGE_LINES;
 		upd_garbagemeter(game->player+i, tetris2p[i].garbage[0]);
 	}
 }
@@ -92,7 +93,7 @@ static void getgarbage_row(struct player *plr, char *garbg)
 	int i, clr;
 	uint_least32_t bl;
 	if (!garbg[1] || garbg[2] == 8) {
-		do i = randnum(10)+1;
+		do i = randnum(BOARD_WIDTH)+1;
 		while (i == garbg[1]);
 		garbg[1] = i;
 		garbg[2] = 0;
@@ -106,9 +107,9 @@ static void getgarbage_row(struct player *plr, char *garbg)
 			bl >>= 3;
 		clr = (bl & 7);
 	}
-	for (i = 0; i < 10; i++)
+	for (i = 0; i < BOARD_WIDTH; i++)
 		if (i+1 != garbg[1])
-			plr->board[19] |= clr << 3*i;
+			plr->board[BOARD_VISIBLE_HEIGHT] |= clr << 3*i;
 }
 
 static void getgarbage(struct player *plr, char *garbg)
@@ -117,14 +118,14 @@ static void getgarbage(struct player *plr, char *garbg)
 	if (!garbg[0])
 		return;
 	if (NETPLAY && plr == &player1)
-		sock_sendgarbage_num(garbg[0]+12);
+		sock_sendgarbage_num(garbg[0]+GARBAGE_OVERFLOW_OFFSET);
 	while (garbg[0] && !plr->board[0]) {
-		for (i = 0; i < 19; i++)
+		for (i = 0; i < BOARD_VISIBLE_HEIGHT; i++)
 			plr->board[i] = plr->board[i+1];
-		plr->board[19] = 0;
+		plr->board[BOARD_VISIBLE_HEIGHT] = 0;
 		if (!NETPLAY || plr == &player1)
 			getgarbage_row(plr, garbg);
-		redrawboard(plr, 19);
+		redrawboard(plr, BOARD_VISIBLE_HEIGHT);
 		garbg[0]--;
 	}
 	hide_dropmarker(plr);
@@ -155,7 +156,7 @@ static void fix_delayed_garbage(int n)
 		n--;
 	}
 	if (n) {
-		redrawboard(&player2, 19);
+		redrawboard(&player2, BOARD_VISIBLE_HEIGHT);
 		n = p->y;
 		if (p->blocks == TETR_I)
 			n += 2;
@@ -593,7 +594,7 @@ int startgame_2p()
 			plr->height = 0;
 		while (1) {
 			setupplayer(plr);
-			redrawboard(plr, 19);
+			redrawboard(plr, BOARD_VISIBLE_HEIGHT);
 			upd_stat(plr, 0);
 			upd_garbagemeter(plr, 0);
 			hide_dropmarker(plr);

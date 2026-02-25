@@ -1,6 +1,7 @@
 #include <string.h>
 #include <stdio.h>	/* sprintf */
 #include <stdlib.h>	/* exit */
+#include "../constants.h"
 #include "input.h"
 #include "keyboard.h"
 #include "joystick.h"
@@ -59,11 +60,11 @@ static int getkeypress_select(int tm, int flags)
 	int keypress = 0;
 	int i;
 #if TERM_RESIZING
-	if (tm > 80)
+	if (tm > TERM_RESIZE_CHECK_INTERVAL)
 		upd_termresize();
 #endif
 #if XLIB || ALLEGRO
-	if (tm > 80 && in_xterm && game && game_running &&
+	if (tm > TERM_RESIZE_CHECK_INTERVAL && in_xterm && game && game_running &&
 	    !TWOPLAYER_MODE && !xterm_hasfocus())
 		return STARTBTN;
 #endif
@@ -129,10 +130,10 @@ int getkeypress_block(int flags)
 		if (!(flags & 1) && (invit || checkinvit()))
 			return ESC;
 #endif
-		keypress = getkeypress(1000, flags);
+		keypress = getkeypress(KEYPRESS_BLOCK_TIMEOUT, flags);
 		if (keypress)
 			break;
-		sleep_msec(55);
+		sleep_msec(INPUT_POLL_INTERVAL);
 	}
 	return keypress;
 }
@@ -179,9 +180,9 @@ static int setkeymapping_keybd(int keypr)
 	unsigned c;
 	kb_no_autorep = 1;
 	while (!kb_readkey(s)) {
-		if (c = getkeypress_select(100, SINGLE_PL))
+		if (c = getkeypress_select(KEYPRESS_WAIT_TIMEOUT, SINGLE_PL))
 			return c;
-		sleep_msec(55);
+		sleep_msec(INPUT_POLL_INTERVAL);
 	}
 	c = !s[1] ? s[0] : ESC+1;
 	if (c == ESC)
@@ -189,7 +190,7 @@ static int setkeymapping_keybd(int keypr)
 	else {
 		if (!key_is_valid(c, keypr))
 			return c;
-		if (c == MVUP && (keypr & (63 | IN_GAME)) == MVUP) {
+		if (c == MVUP && (keypr & (KEYPRESS_MASK | IN_GAME)) == MVUP) {
 			c = kb_getchrfor(keypr);
 			if (c == MVUP)
 				return MVUP;
@@ -208,14 +209,14 @@ static int setkeymapping_js(int i, int keypr)
 	while (!(b = js_readbtn(i))) {
 		if (inputdevs_fd[i+1] == -1)
 			return STARTBTN;
-		if (b = getkeypress_select(100, SINGLE_PL)) {
+		if (b = getkeypress_select(KEYPRESS_WAIT_TIMEOUT, SINGLE_PL)) {
 			if (b == ESC) {
 				js_rmmapping(i, keypr);
 				return MVDOWN;
 			}
 			return b;
 		}
-		sleep_msec(55);
+		sleep_msec(INPUT_POLL_INTERVAL);
 	}
 	b2 = js_readbtn(i);
 	if (b > b2 && b2)
@@ -261,7 +262,7 @@ static const char *getkeyfor_str_keybd(int keypr, int *c)
 		else if (n == DEL)
 			strcpy((char *) bytes, "DEL");
 		else if (n < ' ') {
-			if (n < 10) {
+			if (n < INPUT_CHR_MAX) {
 				*c = n;
 				return NULL;
 			}
@@ -284,7 +285,7 @@ const char *getkeyfor_str(int dev, int keypr)
 		name = getkeyfor_str_keybd(keypr, &c);
 	if (name)
 		return name;
-	if (c > 0 && c < 10)
+	if (c > 0 && c < INPUT_CHR_MAX)
 		return input_chr9[c-1];
 	return "";
 }

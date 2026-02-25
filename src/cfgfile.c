@@ -8,6 +8,7 @@
 #include <sys/types.h>
 #include <pwd.h>
 #endif
+#include "constants.h"
 #include "cfgfile.h"
 #include "options.h"
 #include "hiscore.h"
@@ -16,9 +17,9 @@
 #include "input/joystick.h"
 #include "draw/draw.h"
 
-char cfgfilename[80] = CONFIG_FILENAME;
+char cfgfilename[CONFIG_LINE_BUFFER_SIZE] = CONFIG_FILENAME;
 
-static const char input_keynames[12][6] = {
+static const char input_keynames[NUM_INPUT_KEY_NAMES][6] = {
 	"left", "right", "up", "down", "a", "b", "start",
 	"rot", "sdrop", "rot-a", "rot-b", "hdrop"
 };
@@ -33,7 +34,7 @@ void setcfgfilename(const char *argv0)
 	const char *s = getenv("HOME");
 	if (!s && (pwd = getpwuid(getuid())))
 		s = pwd->pw_dir;
-	if (s && strlen(s)+strlen(CONFIG_FILENAME) < 79) {
+	if (s && strlen(s)+strlen(CONFIG_FILENAME) < CONFIG_LINE_BUFFER_SIZE-1) {
 		strcpy(cfgfilename, s); 
 		strcat(cfgfilename, "/"CONFIG_FILENAME);
 	}
@@ -41,7 +42,7 @@ void setcfgfilename(const char *argv0)
 	int n = strlen(argv0);
 	do n--;
 	while (n>=0 && argv0[n] !='\\' && argv0[n] !='/');
-	if (n>=0 && n+strlen(CONFIG_FILENAME) < 79) {
+	if (n>=0 && n+strlen(CONFIG_FILENAME) < CONFIG_LINE_BUFFER_SIZE-1) {
 		strncpy(cfgfilename, argv0, n+1);
 		cfgfilename[n+1] = '\0';
 		strcat(cfgfilename, CONFIG_FILENAME);
@@ -56,7 +57,7 @@ static int readname(const char *line, char *dest)
 		line++;
 		n = 7;
 	} else
-		n = 11;
+		n = NUM_INPUT_KEYS;
 	i = 0;
 	while (i < n && (i && line[i] == '-' || islower(line[i]) ||
 						isdigit(line[i]))) {
@@ -114,9 +115,9 @@ static int nametokeypress_i(int i, int flags)
 	if (i == 6)
 		return STARTBTN;
 #endif
-	if (i == 12)
+	if (i == NUM_INPUT_KEY_NAMES)
 		return 0;
-	return (i < 11 ? MVUP+i-7 : HARDDROP) | IN_GAME | flags;
+	return (i < NUM_INPUT_KEYS ? MVUP+i-7 : HARDDROP) | IN_GAME | flags;
 }
 
 static int nametokeypress(char *name)
@@ -130,7 +131,7 @@ static int nametokeypress(char *name)
 	} else
 #endif
 	flags = 0;
-	while (strcmp(name, input_keynames[i]) && i < 12)
+	while (strcmp(name, input_keynames[i]) && i < NUM_INPUT_KEY_NAMES)
 		i++;
 	return nametokeypress_i(i, flags);
 }
@@ -152,7 +153,7 @@ static unsigned char *stdin_convertval(union val *val, int tp)
 	if (!tp) {
 		if (val->integ < 0)
 			;
-		else if (val->integ < 10)
+		else if (val->integ < INPUT_CHR_MAX)
 			bs[0] = val->integ+'0';
 		else if (val->integ > ' ') {
 #ifdef CURSES
@@ -196,11 +197,11 @@ static int readkeymapping(char *key, union val val, int tp)
 			val.integ += '0';
 		else if (tp != 1 || !(val.integ = test_input_chr9(val.str)))
 			return 0;
-		keypress &= 63 | IN_GAME;
+		keypress &= KEYPRESS_MASK | IN_GAME;
 		js_setmapping(sect_hd.next->name[2]=='1', val.integ, keypress);
 	} else
 #endif
-      	if ((keypress & 63) == STARTBTN)
+      	if ((keypress & KEYPRESS_MASK) == STARTBTN)
 		;
 	else if (input = stdin_convertval(&val, tp)) {
 		if (input[0] | input[1])
@@ -231,8 +232,8 @@ static int is_inputconf(const char *key)
 void readoptions()
 {
 	FILE *fp;
-	char line[80];
-	char key[12];
+	char line[CONFIG_LINE_BUFFER_SIZE];
+	char key[CONFIG_KEY_BUFFER_SIZE];
 	union val val;
 	int tp;
 	char inputconf = 0;
@@ -243,7 +244,7 @@ void readoptions()
 	fp = fopen(cfgfilename, "r");
 	if (!fp)
 		return;
-	while (fgets(line, 80, fp)) {
+	while (fgets(line, CONFIG_LINE_BUFFER_SIZE, fp)) {
 		if (!readopt(line, key, &val, &tp))
 			continue;
 		if (line[0] == '[') {
@@ -301,7 +302,7 @@ static void printbtnmapping(FILE *fp, int n, int keypress, int i)
 	if (b == keypress && b == js_getbtnfor(n, keypress))
 		return;
 	fprintf(fp, "%s=", input_keynames[i]);
-	if (b < 10)
+	if (b < INPUT_CHR_MAX)
 		fprintf(fp, "%s", input_chr9[b-1]);
 	else
 		fprintf(fp, "%d", b-'0');
@@ -338,7 +339,7 @@ static void printkeymapping(FILE *fp, int keypress, int i)
 	}
 	if (s[0] > ' ')
 		putc(s[0], fp);
-	else if (s[0] < 10)
+	else if (s[0] < INPUT_CHR_MAX)
 		fprintf(fp, "%s", input_chr9[s[0]-1]);
 	else
 		fprintf(fp, "%d", s[0]);
@@ -367,7 +368,7 @@ mappings:
 	do {
 		if (i == 5 && !isjoystick || i == 7)
 			i += 2;
-		else if (i == 11)
+		else if (i == NUM_INPUT_KEYS)
 			i = 8;
 		else
 			i++;
