@@ -1,5 +1,7 @@
+# ifdef __linux__
 #include <linux/input.h>
 #include <linux/joystick.h>
+#endif linux
 #include <stdlib.h>	/* atexit */
 #include <string.h>
 #include <stdio.h>
