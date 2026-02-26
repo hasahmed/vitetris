@@ -845,35 +845,35 @@ int pausegame()
 	return 2;
 }
 
-static int processinput(int tm, int flags)
+static int processinput(int timeout_ms, int flags)
 {
 	int key;
-	int t = gettm(0);
-	int d = 0;
-	int ret;
+	int start_time = gettm(0);
+	int elapsed_time = 0;
+	int key_result;
 	upd_screen(1);
-	while (d < tm) {
-		ret = -1;
-		if (key = getkeypress(tm-d, IN_GAME | SINGLE_PL)) {
-			ret = processkey_ingame(key, flags);
-			if (!ret) {
+	while (elapsed_time < timeout_ms) {
+		key_result = -1;
+		if (key = getkeypress(timeout_ms-elapsed_time, IN_GAME | SINGLE_PL)) {
+			key_result = processkey_ingame(key, flags);
+			if (!key_result) {
 				lockpiece(&player1);
 				return 0;
 			}
 		}
-		if (abs(ret) == 2 || ret > -1 && (flags & RETURN_ON_INPUT))
-			return ret;
-		d = gettm(t)-t;
+		if (abs(key_result) == 2 || key_result > -1 && (flags & RETURN_ON_INPUT))
+			return key_result;
+		elapsed_time = gettm(start_time)-start_time;
 	}
 	if (!(flags & (DISCARD_MOVES | NO_PAUSE | RETURN_ON_INPUT))) {
-		tm -= d;
-		d = 0;
-		while (tm <= -player1.falltime) {
-			tm += player1.falltime;
-			d++;
+		timeout_ms -= elapsed_time;
+		int fall_count = 0;
+		while (timeout_ms <= -player1.falltime) {
+			timeout_ms += player1.falltime;
+			fall_count++;
 		}
-		if (d) {
-			movedown_n(&player1, 0, d);
+		if (fall_count) {
+			movedown_n(&player1, 0, fall_count);
 			upd_screen(1);
 		}
 	}

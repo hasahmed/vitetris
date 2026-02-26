@@ -17,11 +17,12 @@ int kb_readkey(unsigned char *dest)
 	if (!c || c==0xE0) {
 		c = getch();
 		switch (c) {
-		case 75: c = MVLEFT;  break;
-		case 77: c = MVRIGHT; break;
-		case 72: c = MVUP;    break;
-		case 80: c = MVDOWN;  break;
-		case 83: c = DEL;     break;
+		case 75:  c = MVLEFT;  break;
+		case 77:  c = MVRIGHT; break;
+		case 72:  c = MVUP;    break;
+		case 80:  c = MVDOWN;  break;
+		case 83:  c = DEL;     break;
+		case 105: c = HOLD;    break;
 		default:
 			 dest[0] = '\0';
 			 dest[1] = c;

@@ -305,13 +305,17 @@ int processkey_ingame(int key, int flags)
 	struct player *plr;
 	int i = TWOPLAYER_MODE && key & PLAYER_2;
 	int safe;
-	switch (key & 0x7F) {
+	FILE *file;
+	key = key & 0x7F;
+	switch (key) {
 	case ESC:
 	case '\b':
 		game->state = 0;
 		return -2;
 	case 'q':
 		exit(0);
+
+	break;
 	case STARTBTN:
 	case 'p':
 		if (flags & NO_PAUSE || !game_running || TWOPLAYER_MODE)
@@ -328,7 +332,6 @@ int processkey_ingame(int key, int flags)
 	discard_count = 0;
 	plr = game->player+i;
 	safe = dropsafe(i);
-	key &= 0x7F;
 	if (!(flags & DISCARD_DROPS)) {
 		switch (key) {
 		case HARDDROP:
@@ -366,6 +369,15 @@ int processkey_ingame(int key, int flags)
 	case B_BTN:
 		rotate(plr, 0);
 		break;
+	case HOLD:
+	{
+		FILE *file = fopen("tmp.txt", "a");
+		if (file) {
+				fprintf(file, "Holding");
+				fclose(file);
+		}
+	}
+	break;
 	default:
 		return -1;
 	}

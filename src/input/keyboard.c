@@ -2,6 +2,7 @@
 #include "keyboard.h"
 #include "input.h"
 #include "escseq.h"
+#include <stdio.h>
 
 int kb_no_autorep = 0;
 
@@ -78,6 +79,7 @@ int kb_getpress(int flags)
 	unsigned c;
 	if (!kb_readkey(s))
 		return 0;
+	// Here valid I is read
 	if (c = transl_input(s, flags))
 		return c;
 	if (!s[1])
