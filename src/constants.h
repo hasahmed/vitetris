@@ -30,6 +30,12 @@
 #define NUM_INPUT_KEY_NAMES 12
 #define INPUT_CHR_MAX 10
 #define KEYPRESS_MASK 63
+#define NUM_MENU_KEYS 6
+#define NUM_INGAME_KEYS 5
+#define KEYBOARD_INPUT_BUFFER_SIZE 5
+#define ESCSEQ_MAX_LENGTH 3
+#define ESCSEQ_BUFFER_SIZE 4
+#define BYTE_SHIFT 8
 
 /* High score constants */
 #define MAX_HISCORES 10
