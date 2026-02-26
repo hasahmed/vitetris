@@ -32,7 +32,7 @@ void inp_printkeys(int dev, int x, int y)
 	for (i = 0; i < NUM_INPUT_KEYS; i++) {
 		k = getkeyfor_str(dev, inp_keypr(i));
 		printstr(k);
-		putnchars(' ', 6-strlen(k));
+		putnchars(' ', 6 - strlen(k));
 		if (i == 5) {
 			x += MENU_INPUT_COL_SPACING;
 			setcurs(x, y);
