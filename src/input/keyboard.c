@@ -22,7 +22,7 @@ static int transl_chr_ingame(unsigned c, unsigned short *keys)
 	keys += keys_singlepl.ingame_keys - keys_singlepl.menu_keys;
 	while (i < NUM_INGAME_KEYS) {
 		if (keys[i] == c)
-			return i==4 ? HARDDROP : MVUP+i;
+			return i == HARDDROP_KEY_INDEX ? HARDDROP : MVUP+i;
 		i++;
 	}
 	return 0;
@@ -116,11 +116,11 @@ static unsigned short *getchrfor(int keypress)
 	if (keypress & IN_GAME) {
 		keys += keys_singlepl.ingame_keys - keys_singlepl.menu_keys;
 		if ((keypress & KEYPRESS_MASK) == HARDDROP)
-			i = 4;
+			i = HARDDROP_KEY_INDEX;
 		else
-			i = (keypress & 7)-MVUP;
+			i = (keypress & KEY_INDEX_MASK)-MVUP;
 	} else
-		i = (keypress & 7)-MVLEFT;
+		i = (keypress & KEY_INDEX_MASK)-MVLEFT;
 	return keys+i;
 }
 
@@ -166,7 +166,7 @@ static void rmkey(const unsigned char *input, int keypr)
 static int ingame_key_equals(int keypr, unsigned c)
 {
 	const char *s;
-	if (keypr & IN_GAME || (keypr & 7) < MVUP)
+	if (keypr & IN_GAME || (keypr & KEY_INDEX_MASK) < MVUP)
 		return 0;
 #ifdef ESCSEQ
 	if (!c) {
