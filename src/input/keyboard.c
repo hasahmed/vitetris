@@ -3,12 +3,13 @@
 #include "input.h"
 #include "escseq.h"
 #include <stdio.h>
+#include "../constants.h"
 
 int kb_no_autorep = 0;
 
 static struct keys {
-	unsigned short menu_keys[6];
-	unsigned short ingame_keys[5];
+	unsigned short menu_keys[NUM_MENU_KEYS];
+	unsigned short ingame_keys[NUM_INGAME_KEYS];
 } keys_singlepl;
 
 #ifdef TWOPLAYER
@@ -19,7 +20,7 @@ static int transl_chr_ingame(unsigned c, unsigned short *keys)
 {
 	int i = 0;
 	keys += keys_singlepl.ingame_keys - keys_singlepl.menu_keys;
-	while (i < 5) {
+	while (i < NUM_INGAME_KEYS) {
 		if (keys[i] == c)
 			return i==4 ? HARDDROP : MVUP+i;
 		i++;
@@ -47,7 +48,7 @@ static int transl_chr(unsigned c, int k)
 	keys = keys_singlepl.menu_keys;
 	if ((k & IN_GAME) && (k = transl_chr_ingame(c, keys)))
 		return k;
-	for (i = 0; i < 6; i++)
+	for (i = 0; i < NUM_MENU_KEYS; i++)
 		if (keys[i] == c)
 			return MVLEFT+i;
 	return 0;
@@ -68,14 +69,14 @@ static int transl_input(const unsigned char *input, int flags)
 	if (c == ESC)
 		return transl_escseq((const char *) input+1, flags);
 #else
-	c |= input[1] << 8;
+	c |= input[1] << BYTE_SHIFT;
 #endif
 	return transl_chr(c, flags);
 }
 
 int kb_getpress(int flags)
 { 
-	unsigned char s[5] = "";
+	unsigned char s[KEYBOARD_INPUT_BUFFER_SIZE] = "";
 	unsigned c;
 	if (!kb_readkey(s))
 		return 0;
@@ -114,7 +115,7 @@ static unsigned short *getchrfor(int keypress)
 	keys = keys_singlepl.menu_keys;
 	if (keypress & IN_GAME) {
 		keys += keys_singlepl.ingame_keys - keys_singlepl.menu_keys;
-		if ((keypress & 63) == HARDDROP)
+		if ((keypress & KEYPRESS_MASK) == HARDDROP)
 			i = 4;
 		else
 			i = (keypress & 7)-MVUP;
@@ -129,9 +130,9 @@ static int key_equals(int keypr, const unsigned char *input)
 #if ESCSEQ
 	if (c == ESC)
 		return !strncmp((const char *) input+1,
-				getescseq_str(keypr),  3);
+				getescseq_str(keypr), ESCSEQ_MAX_LENGTH);
 #else
-	c |= input[1] << 8;
+	c |= input[1] << BYTE_SHIFT;
 #endif
 	return c == *getchrfor(keypr);
 }
@@ -148,7 +149,7 @@ static void rmkey(const unsigned char *input, int keypr)
 {
 	int flags = keypr & (IN_GAME | PLAYER_1 | PLAYER_2);
 	int old = transl_strict(input, flags);
-	if (old && old != (keypr & 63))
+	if (old && old != (keypr & KEYPRESS_MASK))
 		kb_rmmapping(old | flags);
 #ifdef TWOPLAYER
 	if (!(flags & (PLAYER_1 | PLAYER_2)))
@@ -170,7 +171,7 @@ static int ingame_key_equals(int keypr, unsigned c)
 #ifdef ESCSEQ
 	if (!c) {
 		s = getescseq_str(keypr);
-		return *s && !strncmp(s, getescseq_str(keypr | IN_GAME), 3);
+		return *s && !strncmp(s, getescseq_str(keypr | IN_GAME), ESCSEQ_MAX_LENGTH);
 	}
 #endif
 	return c && c == *getchrfor(keypr | IN_GAME);
@@ -195,14 +196,14 @@ void kb_setmapping(const unsigned char *input, int keypr)
 #endif
 	*c  = input[0];
 #ifndef ESCSEQ
-	*c |= input[1] << 8;
+	*c |= input[1] << BYTE_SHIFT;
 #endif
 }
 
 static int test_fallback(int keypr, const unsigned char *input)
 {
 	int flags = keypr & IN_GAME;
-	int k = keypr & 63;
+	int k = keypr & KEYPRESS_MASK;
 #ifdef TWOPLAYER
 	int pl = keypr & (PLAYER_1 | PLAYER_2);
 	if (!pl)
@@ -219,7 +220,7 @@ static int test_fallback(int keypr, const unsigned char *input)
 #ifdef TWOPLAYER
 		pl == (keypr & (PLAYER_1 | PLAYER_2)) &&
 #endif
-		k == (keypr & 63);
+		k == (keypr & KEYPRESS_MASK);
 }
 
 int kb_getkeyfor(int keypr, unsigned char *dest, int fallback)
@@ -234,14 +235,14 @@ int kb_getkeyfor(int keypr, unsigned char *dest, int fallback)
 	s = getescseq_str(keypr);
 	if (*s) {
 		dest[0] = ESC;
-		strncpy((char *) dest+1, s, 3);
-		dest[4] = '\0';
+		strncpy((char *) dest+1, s, ESCSEQ_MAX_LENGTH);
+		dest[ESCSEQ_BUFFER_SIZE] = '\0';
 		return strlen((char *) dest);
 	}
 #else
 	if (c) {
 		*dest = c & 0xFF;
-		if (c >>= 8) {
+		if (c >>= BYTE_SHIFT) {
 			dest[1] = c;
 			return 2;
 		}
